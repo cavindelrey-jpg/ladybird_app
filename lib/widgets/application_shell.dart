@@ -55,6 +55,7 @@ class ApplicationShell extends StatelessWidget {
   final List<ShellBreadcrumb>? breadcrumbs;
   final List<Widget>? headerActions;
   final bool showBackButton;
+  final Widget? floatingActionButton;
   final Widget child;
 
   const ApplicationShell({
@@ -67,6 +68,7 @@ class ApplicationShell extends StatelessWidget {
     this.breadcrumbs,
     this.headerActions,
     this.showBackButton = true,
+    this.floatingActionButton,
     required this.child,
   });
 
@@ -109,6 +111,7 @@ class ApplicationShell extends StatelessWidget {
         ),
         actions: headerActions,
       ),
+      floatingActionButton: floatingActionButton,
       body: SafeArea(child: child),
     );
   }

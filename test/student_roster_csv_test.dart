@@ -54,8 +54,8 @@ Brice Ngono,Grade 9,LBS-2026-001''';
 
     test('template generation and export round-trip', () {
       final template = generateStudentRosterCsvTemplate();
-      expect(template, contains('studentName,classLevel,matricule,parentContact,gender'));
-      expect(template, contains('Brice Ngono,Form 4,LBS-2026-001'));
+      expect(template, contains('studentName,username,classLevel,matricule,parentContact,gender'));
+      expect(template, contains('Brice Ngono,brice2026,Form 4,LBS-2026-001'));
 
       final students = [
         const StudentRecord(
@@ -70,7 +70,7 @@ Brice Ngono,Grade 9,LBS-2026-001''';
       ];
 
       final exported = exportStudentRosterCsv(students);
-      expect(exported, contains('Clarisse Tchakounte,Form 4,LBS-002,+237 671234567,F'));
+      expect(exported, contains('Clarisse Tchakounte,,Form 4,LBS-002,+237 671234567,F'));
 
       final reParsed = parseStudentRosterCsv(exported, 'school-1');
       expect(reParsed.fileError, isNull);

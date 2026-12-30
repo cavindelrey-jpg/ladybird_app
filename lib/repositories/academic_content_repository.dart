@@ -203,19 +203,22 @@ class AcademicContentRepository {
       candidates = await getOfflineContent();
     }
 
-    return candidates
-        .where((item) =>
-            (item.title.toLowerCase().contains(lower) ||
-                item.description.toLowerCase().contains(lower) ||
-                item.subject.toLowerCase().contains(lower) ||
-                item.level.toLowerCase().contains(lower) ||
-                item.examBoard.toLowerCase().contains(lower) ||
-                item.tags.any((t) => t.toLowerCase().contains(lower))) &&
-            (subject == null || subject.isEmpty || item.subject == subject) &&
-            (level == null || level.isEmpty || item.level == level) &&
-            (examBoard == null || examBoard.isEmpty || item.examBoard == examBoard) &&
-            (year == null || item.year == year))
-        .toList();
+    return candidates.where((item) {
+      final hasBody = (item.extractedText ?? '').trim().length >= 20;
+      final matchesText = hasBody
+          ? item.extractedText!.toLowerCase().contains(lower)
+          : (item.title.toLowerCase().contains(lower) ||
+              item.description.toLowerCase().contains(lower) ||
+              item.subject.toLowerCase().contains(lower) ||
+              item.level.toLowerCase().contains(lower) ||
+              item.examBoard.toLowerCase().contains(lower) ||
+              item.tags.any((t) => t.toLowerCase().contains(lower)));
+      return matchesText &&
+          (subject == null || subject.isEmpty || item.subject == subject) &&
+          (level == null || level.isEmpty || item.level == level) &&
+          (examBoard == null || examBoard.isEmpty || item.examBoard == examBoard) &&
+          (year == null || item.year == year);
+    }).toList();
   }
 
   // ─── CRUD ─────────────────────────────────────────────────────────────────

@@ -954,6 +954,7 @@ class _SharedContentCardState extends State<_SharedContentCard> {
           }
           break;
         case SharedContentType.clubPost:
+        case SharedContentType.authorProfile:
           break;
       }
     } finally {
@@ -968,6 +969,7 @@ class _SharedContentCardState extends State<_SharedContentCard> {
         SharedContentType.article => Icons.article_rounded,
         SharedContentType.pastPaper => Icons.history_edu_rounded,
         SharedContentType.clubPost => Icons.forum_rounded,
+        SharedContentType.authorProfile => Icons.person_outline_rounded,
       };
 
   @override

@@ -77,7 +77,7 @@ class _TestsSubjectPickerPageState extends State<TestsSubjectPickerPage> {
       label: subject,
       currentEmoji: current.emoji,
       currentImageUrl: current.imageUrl,
-      onSave: (emoji, image) async {
+      onSave: (emoji, image, [_]) async {
         // Was unconditionally blank -- a failed upload silently wiped
         // whatever image was already set instead of leaving it alone.
         String imageUrl = current.imageUrl;

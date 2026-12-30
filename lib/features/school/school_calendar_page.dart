@@ -96,7 +96,7 @@ class _SchoolCalendarPageState extends State<SchoolCalendarPage> {
                   _EventTile(
                     event: e,
                     onTap: _canManage ? () => _openComposer(existing: e) : null,
-                    onDelete: _canManage ? () => SchoolCalendarRepository.instance.delete(e.id) : null,
+                    onDelete: _canManage ? () => SchoolCalendarRepository.instance.delete(e.schoolId, e.id) : null,
                   ),
             ],
           );

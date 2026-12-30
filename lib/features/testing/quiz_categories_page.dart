@@ -105,7 +105,7 @@ class _QuizCategoriesPageState extends State<QuizCategoriesPage> {
       label: c.name,
       currentEmoji: c.emoji,
       currentImageUrl: c.imageUrl,
-      onSave: (emoji, image) async {
+      onSave: (emoji, image, [_]) async {
         String imageUrl = c.imageUrl;
         if (image != null) {
           final upload = await TestRepository.instance

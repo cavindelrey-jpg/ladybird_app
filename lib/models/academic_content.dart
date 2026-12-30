@@ -119,9 +119,40 @@ class AcademicContent {
   /// 'download_allowed', or 'restricted'.
   final String accessPolicy;
 
+  /// Extracted readable full text & per-page text stored in Supabase
+  /// (shared with CFPMI Web Past Questions search).
+  final String? extractedText;
+  final List<Map<String, dynamic>>? extractedPages;
+
   bool get isPastPaper => contentType == ContentType.pastPaper;
   bool get isViewOnly => isPastPaper || accessPolicy == 'view_only';
   bool get isDownloadPermitted => !isViewOnly && accessPolicy != 'restricted';
+
+  String? snippetForQuery(String query) {
+    final clean = query.trim().toLowerCase();
+    if (clean.isEmpty) return null;
+    final body = extractedText;
+    if (body == null || body.isEmpty) return null;
+    final idx = body.toLowerCase().indexOf(clean);
+    if (idx < 0) return null;
+    final start = (idx - 60) < 0 ? 0 : idx - 60;
+    final end = (idx + 160) > body.length ? body.length : idx + 160;
+    final prefix = start > 0 ? '…' : '';
+    final suffix = end < body.length ? '…' : '';
+    return '$prefix${body.substring(start, end).replaceAll(RegExp(r'\s+'), ' ').trim()}$suffix';
+  }
+
+  int? pageForQuery(String query) {
+    final clean = query.trim().toLowerCase();
+    if (clean.isEmpty || extractedPages == null) return null;
+    for (final p in extractedPages!) {
+      final text = (p['text'] ?? '').toString().toLowerCase();
+      if (text.contains(clean)) {
+        return (p['page'] as num?)?.toInt();
+      }
+    }
+    return null;
+  }
 
   const AcademicContent({
     required this.id,
@@ -144,10 +175,13 @@ class AcademicContent {
     this.downloads = 0,
     this.folderId,
     this.accessPolicy = 'standard',
+    this.extractedText,
+    this.extractedPages,
   });
 
   factory AcademicContent.fromSupabase(Map<String, dynamic> d) {
     final typeStr = d['content_type'] as String? ?? 'note';
+    final rawPages = d['extracted_pages'];
     return AcademicContent(
       id: d['id'] as String,
       title: d['title'] ?? 'Untitled',
@@ -170,6 +204,10 @@ class AcademicContent {
       downloads: (d['downloads'] as num?)?.toInt() ?? 0,
       folderId: d['folder_id'] as String?,
       accessPolicy: d['access_policy'] as String? ?? (typeStr == 'pastPaper' ? 'view_only' : 'standard'),
+      extractedText: d['extracted_text'] as String?,
+      extractedPages: rawPages is List
+          ? rawPages.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+          : null,
     );
   }
 

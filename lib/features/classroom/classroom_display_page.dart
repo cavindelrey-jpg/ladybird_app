@@ -168,10 +168,7 @@ class _ClassroomDisplayPageState extends State<ClassroomDisplayPage> {
     final isPptx = origExt == 'pptx' || origExt == 'ppt' || slideExt == 'pptx' || slideExt == 'ppt';
     final pptUrl = (origExt == 'pptx' || origExt == 'ppt') ? orig : slideUrl;
     if (isPptx && pptUrl.isNotEmpty) {
-      if (kIsWeb) {
-        return WebDocEmbed(url: officeViewerUrl(pptUrl));
-      }
-      return WebDocEmbed(url: pptUrl);
+      return WebDocEmbed(url: officeViewerUrl(pptUrl));
     }
 
     // 3. Slide image collection

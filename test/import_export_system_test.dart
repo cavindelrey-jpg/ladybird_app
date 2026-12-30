@@ -119,7 +119,7 @@ Form 3,Monday,08:50,09:40,English Language,Mrs. Ngono,Room 12''';
   group('3. Student Roster CSV & Bulk Upload 13-Record Display Bug Fix', () {
     test('generateStudentRosterCsvTemplate generates valid student CSV template', () {
       final template = generateStudentRosterCsvTemplate();
-      expect(template, contains('studentName,classLevel,matricule,parentContact,gender'));
+      expect(template, contains('studentName,username,classLevel,matricule,parentContact,gender'));
       expect(template, contains('Brice Ngono'));
     });
 

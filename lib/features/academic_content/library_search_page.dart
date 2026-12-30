@@ -131,8 +131,12 @@ class _LibrarySearchPageState extends State<LibrarySearchPage> {
       itemCount: results.length,
       itemBuilder: (_, i) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
-        child: _ResultTile(item: results[i], onTap: () => Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => ContentDetailsPage(contentId: results[i].id, user: widget.user)))),
+        child: _ResultTile(
+          item: results[i],
+          query: _query,
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => ContentDetailsPage(contentId: results[i].id, user: widget.user))),
+        ),
       ),
     );
   }
@@ -140,12 +144,22 @@ class _LibrarySearchPageState extends State<LibrarySearchPage> {
 
 class _ResultTile extends StatelessWidget {
   final AcademicContent item;
+  final String query;
   final VoidCallback onTap;
-  const _ResultTile({required this.item, required this.onTap});
+  const _ResultTile({required this.item, required this.query, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final ac = AppColors.of(context);
+    final snippet = item.snippetForQuery(query);
+    final pageNum = item.pageForQuery(query);
+    final metaParts = [
+      if (item.examBoard.isNotEmpty) item.examBoard,
+      if (item.level.isNotEmpty) item.level,
+      if (item.subject.isNotEmpty) item.subject,
+      if (item.year != null) '${item.year}',
+      if (pageNum != null) 'p.$pageNum',
+    ];
     return Material(
       color: ac.surf,
       borderRadius: BorderRadius.circular(Rad.md),
@@ -168,8 +182,19 @@ class _ResultTile extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(item.title, style: AppText.title.copyWith(fontSize: 14, color: ac.txt), maxLines: 1, overflow: TextOverflow.ellipsis),
-                Text('${item.contentType.label}${item.subject.isNotEmpty ? ' · ${item.subject}' : ''}',
-                    style: AppText.caption.copyWith(fontSize: 11, color: ac.muted)),
+                Text(
+                  metaParts.isNotEmpty ? metaParts.join(' · ') : item.contentType.label,
+                  style: AppText.caption.copyWith(fontSize: 11, color: ac.muted),
+                ),
+                if (snippet != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    snippet,
+                    style: AppText.body.copyWith(fontSize: 12, color: ac.txt2),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ]),
             ),
             Icon(Icons.chevron_right_rounded, size: 18, color: ac.muted),

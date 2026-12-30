@@ -45,10 +45,10 @@ class DailyLearningCoursePage extends StatelessWidget {
                 ]),
               ),
             )
-          : StreamBuilder<Set<String>>(
+          : StreamBuilder<(Set<String>, DateTime?)>(
               stream: DailyLearningRepository.instance.watchProgress(user.id, course.id),
               builder: (context, snap) {
-                final completed = snap.data ?? const <String>{};
+                final completed = snap.data?.$1 ?? const <String>{};
                 return ListView(
                   padding: const EdgeInsets.all(16),
                   children: [

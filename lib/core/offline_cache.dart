@@ -94,6 +94,8 @@ class OfflineCache {
     await _prefs?.setString('cache_$key', jsonEncode(jsonVal));
   }
 
+  Future<void> set(String key, dynamic jsonVal) => put(key, jsonVal);
+
   // Utility to handle lists
   static dynamic listToJson<T>(List<T> list, dynamic Function(T) itemToJson) {
     return list.map((item) => itemToJson(item)).toList();

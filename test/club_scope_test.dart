@@ -310,17 +310,19 @@ void main() {
     test('8. Search isolation: clubs from other schools are strictly filtered out', () {
       final pool = [ladybirdClub, greenHillsClub, stStephenClub, generalAcademiaClub];
 
-      // Ladybird user search filter
+      // Ladybird user search filter: own school + general Academia only (other schools excluded)
       final lbUser = makeUser(id: 'u1', role: UserRole.student, schoolId: 'ladybird');
       final lbResults = pool.where((c) => ClubScope.canAccessClub(c, user: lbUser, branding: ladybirdBrand)).toList();
-      expect(lbResults.length, 1);
-      expect(lbResults.first.id, 'c-lb-1');
+      expect(lbResults.map((c) => c.id), containsAll(['c-lb-1', 'c-ac-1']));
+      expect(lbResults.map((c) => c.id), isNot(contains('c-gh-1')));
+      expect(lbResults.map((c) => c.id), isNot(contains('c-ss-1')));
 
-      // Green Hills user search filter
+      // Green Hills user search filter: own school + general Academia only (other schools excluded)
       final ghUser = makeUser(id: 'u2', role: UserRole.lecturer, schoolId: 'green_hill');
       final ghResults = pool.where((c) => ClubScope.canAccessClub(c, user: ghUser, branding: greenHillsBrand)).toList();
-      expect(ghResults.length, 1);
-      expect(ghResults.first.id, 'c-gh-1');
+      expect(ghResults.map((c) => c.id), containsAll(['c-gh-1', 'c-ac-1']));
+      expect(ghResults.map((c) => c.id), isNot(contains('c-lb-1')));
+      expect(ghResults.map((c) => c.id), isNot(contains('c-ss-1')));
     });
 
     test('9. Direct club ID opening: access rejected when club belongs to another school', () {

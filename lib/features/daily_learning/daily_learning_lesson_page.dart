@@ -67,7 +67,7 @@ class _DailyLearningLessonPageState extends State<DailyLearningLessonPage> {
     );
     if (!mounted) return;
     setState(() {
-      _xpAwarded = awarded;
+      _xpAwarded = awarded ?? 0;
       _saving = false;
       _phase = _Phase.result;
     });

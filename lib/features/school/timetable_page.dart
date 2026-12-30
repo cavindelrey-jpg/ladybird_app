@@ -19,18 +19,18 @@ import 'widgets/school_shared_widgets.dart';
 
 class TimetablePage extends StatelessWidget {
   final AppUser user;
-  const TimetablePage({super.key, required this.user});
+  final String? initialClass;
+  const TimetablePage({super.key, required this.user, this.initialClass});
 
   @override
   Widget build(BuildContext context) {
     final ac = AppColors.of(context);
     final schoolId = user.schoolId ?? '';
-    // A student's own classLevel; a class master has no classLevel of
-    // their own (that field is student-only) so falls back to the class
-    // they're the master of. A plain (non-class-master) teacher has
-    // neither and correctly falls through to _missingClassState below —
-    // "my own class" isn't a single well-defined thing for them here.
-    final classLevel = user.classLevel.isNotEmpty ? user.classLevel : (user.classMasterOfClass ?? '');
+    final classLevel = (initialClass != null && initialClass!.trim().isNotEmpty)
+        ? initialClass!.trim()
+        : (user.classLevel.isNotEmpty
+            ? user.classLevel
+            : (user.classMasterOfClass ?? ''));
 
     return Scaffold(
       backgroundColor: ac.bg,

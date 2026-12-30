@@ -1,8 +1,10 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../core/debouncer.dart';
 import '../services/dictionary_service.dart';
 import '../theme/app_colors.dart';
+import '../l10n/app_strings.dart';
 
 class DictionaryScreen extends StatefulWidget {
   const DictionaryScreen({super.key});
@@ -13,8 +15,10 @@ class DictionaryScreen extends StatefulWidget {
 
 class _DictionaryScreenState extends State<DictionaryScreen> {
   final _searchController = TextEditingController();
+  final _searchDebouncer = Debouncer(milliseconds: 180);
   List<DictionaryEntry> _searchResults = [];
   bool _isSearching = false;
+  bool _showSavedOnly = false;
   String? _selectedLetter;
   String? _selectedDiscipline;
   
@@ -24,27 +28,44 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _searchDebouncer.dispose();
+    _searchController.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     await DictionaryService.instance.loadDictionary();
     if (mounted) setState(() {});
   }
   
   void _onSearch(String q) {
-    if (q.trim().isEmpty) {
+    final trimmed = q.trim();
+    if (trimmed.isEmpty) {
+      _searchDebouncer.cancel();
       setState(() { _isSearching = false; _searchResults = []; });
       return;
     }
-    setState(() {
-      _isSearching = true;
-      _selectedLetter = null;
-      _selectedDiscipline = null;
-      _searchResults = DictionaryService.instance.search(q.trim());
+    _searchDebouncer.run(() {
+      if (!mounted) return;
+      final results = DictionaryService.instance.search(trimmed);
+      setState(() {
+        _isSearching = true;
+        _showSavedOnly = false;
+        _selectedLetter = null;
+        _selectedDiscipline = null;
+        _searchResults = results;
+      });
     });
   }
   
-  void _openEntry(DictionaryEntry entry) {
+  Future<void> _openEntry(DictionaryEntry entry) async {
     DictionaryService.instance.markAsViewed(entry.id);
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => DictionaryEntryScreen(entry: entry)));
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => DictionaryEntryScreen(entry: entry)),
+    );
+    if (mounted) setState(() {});
   }
   
   void _openRandom() {
@@ -56,7 +77,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ac = Theme.of(context).extension<AppColors>()!;
+    final ac = AppColors.of(context);
     final all = DictionaryService.instance.allEntries;
     
     return Scaffold(
@@ -64,15 +85,25 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
       appBar: AppBar(
         backgroundColor: ac.bg,
         elevation: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Academia Dictionary', style: GoogleFonts.lora(color: ac.txt, fontWeight: FontWeight.w600, fontSize: 18)),
-            if (all.isNotEmpty) Text('1,001 Precision Academic Concepts', style: TextStyle(color: ac.muted, fontSize: 12, fontWeight: FontWeight.normal)),
-          ],
-        ),
+        title: Text(context.tr('Academia Dictionary', 'Dictionnaire Academia'), style: GoogleFonts.lora(color: ac.txt, fontWeight: FontWeight.w600, fontSize: 18)),
         iconTheme: IconThemeData(color: ac.txt),
         actions: [
+          IconButton(
+            icon: Icon(
+              _showSavedOnly ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+              color: _showSavedOnly ? ac.gold : ac.primary,
+            ),
+            tooltip: 'Saved Words',
+            onPressed: () {
+              setState(() {
+                _showSavedOnly = !_showSavedOnly;
+                _isSearching = false;
+                _selectedLetter = null;
+                _selectedDiscipline = null;
+                _searchController.clear();
+              });
+            },
+          ),
           IconButton(
             icon: Icon(Icons.casino_outlined, color: ac.primary),
             tooltip: 'Random Concept',
@@ -80,22 +111,39 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
           ),
         ],
       ),
-      body: all.isEmpty 
-          ? Center(child: CircularProgressIndicator(color: ac.primary))
+      body: all.isEmpty
+          ? Center(
+              child: DictionaryService.instance.loadFailed
+                  ? Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text('The dictionary couldn\'t be opened on this device.',
+                            textAlign: TextAlign.center, style: TextStyle(color: ac.txt2)),
+                        const SizedBox(height: 8),
+                        TextButton.icon(
+                          onPressed: () { setState(() {}); _load(); },
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: const Text('Try again'),
+                        ),
+                      ]),
+                    )
+                  : CircularProgressIndicator(color: ac.primary),
+            )
           : Column(
         children: [
-          // Search Bar
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: TextField(
               controller: _searchController,
               onChanged: _onSearch,
+              style: TextStyle(color: ac.txt),
               decoration: InputDecoration(
                 hintText: 'Search concepts, definitions, synonyms...',
-                prefixIcon: const Icon(Icons.search),
+                hintStyle: TextStyle(color: ac.muted),
+                prefixIcon: Icon(Icons.search, color: ac.muted),
                 suffixIcon: _searchController.text.isNotEmpty 
                   ? IconButton(
-                      icon: const Icon(Icons.clear, size: 20),
+                      icon: Icon(Icons.clear, size: 20, color: ac.muted),
                       onPressed: () {
                         _searchController.clear();
                         _onSearch('');
@@ -106,16 +154,58 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                 fillColor: ac.surf,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
+                  borderSide: BorderSide(color: ac.bdr),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: ac.bdr),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: ac.primary, width: 1.5),
                 ),
               ),
             ),
           ),
           
-          if (!_isSearching && _selectedLetter == null && _selectedDiscipline == null)
+          if (_showSavedOnly || _selectedLetter != null || _selectedDiscipline != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _showSavedOnly
+                          ? 'Saved Words'
+                          : _selectedLetter != null
+                              ? 'Letter "$_selectedLetter"'
+                              : 'Discipline: $_selectedDiscipline',
+                      style: TextStyle(
+                        color: ac.txt,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () {
+                      setState(() {
+                        _showSavedOnly = false;
+                        _selectedLetter = null;
+                        _selectedDiscipline = null;
+                      });
+                    },
+                    icon: Icon(Icons.close_rounded, size: 16, color: ac.primary),
+                    label: Text('Clear', style: TextStyle(color: ac.primary)),
+                  ),
+                ],
+              ),
+            ),
+
+          if (!_isSearching && !_showSavedOnly && _selectedLetter == null && _selectedDiscipline == null)
             _buildLanding(ac),
             
-          if (_isSearching || _selectedLetter != null || _selectedDiscipline != null)
+          if (_isSearching || _showSavedOnly || _selectedLetter != null || _selectedDiscipline != null)
             Expanded(child: _buildResultsList(ac)),
         ],
       ),
@@ -124,12 +214,70 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
   
   Widget _buildResultsList(AppColors ac) {
     List<DictionaryEntry> items = [];
-    if (_isSearching) items = _searchResults;
+    if (_showSavedOnly) items = DictionaryService.instance.savedEntries;
+    else if (_isSearching) items = _searchResults;
     else if (_selectedLetter != null) items = DictionaryService.instance.getByLetter(_selectedLetter!);
     else if (_selectedDiscipline != null) items = DictionaryService.instance.getByDiscipline(_selectedDiscipline!);
     
     if (items.isEmpty) {
-      return Center(child: Text('No concepts found.', style: TextStyle(color: ac.muted)));
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(32.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Icon(Icons.search_off, size: 48, color: ac.muted),
+            const SizedBox(height: 16),
+            Text('No concepts found', style: TextStyle(color: ac.txt, fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Text('We couldn\'t find anything matching your search. Try adjusting your terms.', textAlign: TextAlign.center, style: TextStyle(color: ac.muted, fontSize: 14)),
+            const SizedBox(height: 24),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                ActionChip(
+                  label: const Text('Clear Filters'),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() {
+                      _showSavedOnly = false;
+                      _selectedLetter = null;
+                      _selectedDiscipline = null;
+                    });
+                    _onSearch('');
+                  },
+                ),
+                ActionChip(
+                  label: const Text('Try a broader search'),
+                  onPressed: () {
+                    final cur = _searchController.text.trim();
+                    final words = cur.split(RegExp(r'\s+'));
+                    final next = words.length > 1
+                        ? words.first
+                        : (cur.length > 3 ? cur.substring(0, cur.length - 1) : '');
+                    _searchController.text = next;
+                    _onSearch(next);
+                  },
+                ),
+                ActionChip(
+                  label: const Text('Browse Academia Disciplines'),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() {
+                      _showSavedOnly = false;
+                      _selectedLetter = null;
+                      _selectedDiscipline = null;
+                    });
+                    _onSearch('');
+                  },
+                ),
+              ],
+            )
+          ],
+        ),
+      );
     }
     
     return ListView.builder(
@@ -145,13 +293,13 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
           child: ListTile(
             title: Row(
               children: [
-                Expanded(child: Text(entry.word, style: GoogleFonts.lora(fontWeight: FontWeight.bold, fontSize: 16))),
+                Expanded(child: Text(entry.word, style: GoogleFonts.lora(fontWeight: FontWeight.bold, fontSize: 16, color: ac.txt))),
                 Text(entry.partOfSpeech, style: TextStyle(color: ac.muted, fontSize: 12, fontStyle: FontStyle.italic)),
               ],
             ),
             subtitle: Padding(
               padding: const EdgeInsets.only(top: 4.0),
-              child: Text(entry.definition, style: TextStyle(color: ac.txt, height: 1.3)),
+              child: Text(entry.definition, style: TextStyle(color: ac.txt2, height: 1.3)),
             ),
             onTap: () => _openEntry(entry),
           ),
@@ -162,13 +310,36 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
 
   Widget _buildLanding(AppColors ac) {
     final recent = DictionaryService.instance.recentEntries;
+    final saved = DictionaryService.instance.savedEntries;
     final disciplines = DictionaryService.instance.getAllDisciplines();
     
     return Expanded(
       child: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         children: [
-          // A-Z Strip
+          if (saved.isNotEmpty) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Saved Words (${saved.length})', style: TextStyle(color: ac.muted, fontWeight: FontWeight.w600, fontSize: 12)),
+                TextButton(
+                  onPressed: () => setState(() => _showSavedOnly = true),
+                  child: const Text('View all'),
+                ),
+              ],
+            ),
+            Wrap(
+              spacing: 8, runSpacing: 8,
+              children: saved.take(8).map((e) => ActionChip(
+                avatar: Icon(Icons.bookmark_rounded, size: 15, color: ac.gold),
+                backgroundColor: ac.surf,
+                side: BorderSide(color: ac.bdr),
+                label: Text(e.word, style: TextStyle(color: ac.txt)),
+                onPressed: () => _openEntry(e),
+              )).toList(),
+            ),
+            const SizedBox(height: 20),
+          ],
           Text('A-Z Index', style: TextStyle(color: ac.muted, fontWeight: FontWeight.w600, fontSize: 12)),
           const SizedBox(height: 8),
           SizedBox(
@@ -212,7 +383,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
             const SizedBox(height: 24),
           ],
           
-          Text('Academic Disciplines', style: TextStyle(color: ac.muted, fontWeight: FontWeight.w600, fontSize: 12)),
+          Text('Academia Disciplines', style: TextStyle(color: ac.muted, fontWeight: FontWeight.w600, fontSize: 12)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8, runSpacing: 8,
@@ -236,9 +407,16 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
   }
 }
 
-class DictionaryEntryScreen extends StatelessWidget {
+class DictionaryEntryScreen extends StatefulWidget {
   final DictionaryEntry entry;
   const DictionaryEntryScreen({super.key, required this.entry});
+
+  @override
+  State<DictionaryEntryScreen> createState() => _DictionaryEntryScreenState();
+}
+
+class _DictionaryEntryScreenState extends State<DictionaryEntryScreen> {
+  DictionaryEntry get entry => widget.entry;
 
   Widget _linkChip(BuildContext context, String id, AppColors ac, Color color) {
     final linked = DictionaryService.instance.getEntryById(id);
@@ -256,7 +434,8 @@ class DictionaryEntryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ac = Theme.of(context).extension<AppColors>()!;
+    final ac = AppColors.of(context);
+    final isSaved = DictionaryService.instance.isSaved(entry.id);
     
     return Scaffold(
       backgroundColor: ac.bg,
@@ -264,6 +443,19 @@ class DictionaryEntryScreen extends StatelessWidget {
         backgroundColor: ac.bg,
         elevation: 0,
         iconTheme: IconThemeData(color: ac.txt),
+        actions: [
+          IconButton(
+            icon: Icon(
+              isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+              color: isSaved ? ac.gold : ac.primary,
+            ),
+            tooltip: isSaved ? 'Remove from Saved Words' : 'Save Word',
+            onPressed: () async {
+              await DictionaryService.instance.toggleSaved(entry.id);
+              if (mounted) setState(() {});
+            },
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20.0),
@@ -298,6 +490,13 @@ class DictionaryEntryScreen extends StatelessWidget {
             Text('DEFINITION', style: TextStyle(color: ac.muted, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
             const SizedBox(height: 8),
             Text(entry.definition, style: GoogleFonts.lora(fontSize: 22, color: ac.txt, height: 1.3)),
+            
+            if (entry.explanation.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              Text('EXPLANATION', style: TextStyle(color: ac.muted, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
+              const SizedBox(height: 8),
+              Text(entry.explanation, style: TextStyle(color: ac.txt, fontSize: 16, height: 1.6)),
+            ],
             
             if (entry.example.isNotEmpty) ...[
               const SizedBox(height: 24),

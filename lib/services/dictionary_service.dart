@@ -19,6 +19,12 @@ class DictionaryEntry {
   final List<String> broaderTerms;
   final List<String> narrowerTerms;
 
+  // Precomputed lowercase fields avoid repeated per-keystroke allocations across 10k+ entries.
+  final String wordLower;
+  final String definitionLower;
+  final String explanationLower;
+  final String disciplineLower;
+
   DictionaryEntry({
     required this.id, required this.word, required this.definition,
     required this.explanation,
@@ -27,7 +33,10 @@ class DictionaryEntry {
     required this.discipline, required this.synonyms,
     required this.antonyms, required this.relatedWords,
     required this.broaderTerms, required this.narrowerTerms,
-  });
+  })  : wordLower = word.toLowerCase(),
+        definitionLower = definition.toLowerCase(),
+        explanationLower = explanation.toLowerCase(),
+        disciplineLower = discipline.toLowerCase();
 
   /// Tolerates both shapes found in academia_dictionary.json: 10,001
   /// entries use snake_case with an int difficulty, but 8 (Aldehyde,
@@ -78,6 +87,7 @@ class DictionaryService {
   List<DictionaryEntry> _entries = [];
   Map<String, DictionaryEntry> _idMap = {};
   List<String> _recentIds = [];
+  List<String> _savedIds = [];
   bool _isLoaded = false;
   bool _loadFailed = false;
   bool get isLoaded => _isLoaded;
@@ -89,6 +99,25 @@ class DictionaryService {
   
   List<DictionaryEntry> get recentEntries => 
       _recentIds.map((id) => _idMap[id]).whereType<DictionaryEntry>().toList();
+
+  List<DictionaryEntry> get savedEntries =>
+      _savedIds.map((id) => _idMap[id]).whereType<DictionaryEntry>().toList();
+
+  bool isSaved(String id) => _savedIds.contains(id);
+
+  Future<bool> toggleSaved(String id) async {
+    final added = !_savedIds.contains(id);
+    if (added) {
+      _savedIds.insert(0, id);
+    } else {
+      _savedIds.remove(id);
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('dictionary_saved_ids', _savedIds);
+    } catch (_) {}
+    return added;
+  }
 
   Future<void>? _loading;
 
@@ -112,6 +141,7 @@ class DictionaryService {
       try {
         final prefs = await SharedPreferences.getInstance();
         _recentIds = prefs.getStringList('dictionary_recents') ?? [];
+        _savedIds = prefs.getStringList('dictionary_saved_ids') ?? [];
       } catch (_) {}
       _isLoaded = true;
     } catch (e) {
@@ -155,42 +185,45 @@ class DictionaryService {
   List<DictionaryEntry> search(String query) {
     if (query.isEmpty) return _entries;
     final q = query.toLowerCase();
-    
-    // exact word matches first
-    final exact = _entries.where((e) => e.word.toLowerCase() == q).toList();
-    
-    // partial word matches
-    final partial = _entries.where((e) => e.word.toLowerCase().contains(q) && e.word.toLowerCase() != q).toList();
-    
-    // definition & explanation matches
-    final inDef = _entries.where((e) {
-      if (e.word.toLowerCase().contains(q)) return false;
-      return e.definition.toLowerCase().contains(q) || e.explanation.toLowerCase().contains(q);
-    }).toList();
-    
-    // synonyms / related
-    final related = _entries.where((e) {
-      if (e.word.toLowerCase().contains(q) || e.definition.toLowerCase().contains(q) || e.explanation.toLowerCase().contains(q)) return false;
-      bool matchLinks(List<String> ids) {
-        for (var id in ids) {
-           final linked = _idMap[id];
-           if (linked != null && linked.word.toLowerCase().contains(q)) return true;
-        }
-        return false;
+
+    final exact = <DictionaryEntry>[];
+    final partial = <DictionaryEntry>[];
+    final inDef = <DictionaryEntry>[];
+    final related = <DictionaryEntry>[];
+
+    bool matchLinks(List<String> ids) {
+      for (final id in ids) {
+        final linked = _idMap[id];
+        if (linked != null && linked.wordLower.contains(q)) return true;
       }
-      return matchLinks(e.synonyms) || matchLinks(e.relatedWords);
-    }).toList();
-    
+      return false;
+    }
+
+    // Single pass over entries using precomputed lowercase strings.
+    for (final e in _entries) {
+      if (e.wordLower == q) {
+        exact.add(e);
+      } else if (e.wordLower.contains(q)) {
+        partial.add(e);
+      } else if (e.definitionLower.contains(q) ||
+          e.explanationLower.contains(q)) {
+        inDef.add(e);
+      } else if (matchLinks(e.synonyms) || matchLinks(e.relatedWords)) {
+        related.add(e);
+      }
+    }
+
     return [...exact, ...partial, ...inDef, ...related];
   }
   
   List<DictionaryEntry> getByLetter(String letter) {
     final l = letter.toLowerCase();
-    return _entries.where((e) => e.word.toLowerCase().startsWith(l)).toList();
+    return _entries.where((e) => e.wordLower.startsWith(l)).toList();
   }
   
   List<DictionaryEntry> getByDiscipline(String discipline) {
-    return _entries.where((e) => e.discipline.toLowerCase() == discipline.toLowerCase()).toList();
+    final d = discipline.toLowerCase();
+    return _entries.where((e) => e.disciplineLower == d).toList();
   }
   
   List<String> getAllDisciplines() {

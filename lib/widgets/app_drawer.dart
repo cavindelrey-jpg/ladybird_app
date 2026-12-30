@@ -13,6 +13,7 @@
 
 import 'package:flutter/material.dart';
 import '../screens/dictionary_screen.dart';
+import '../screens/scientific_calculator_screen.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_colors.dart';
 import '../models/app_user.dart';
@@ -69,6 +70,10 @@ class AppDrawer extends StatelessWidget {
                 _item(context, ac, Icons.menu_book, 'Academia Dictionary', () {
                   Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => const DictionaryScreen()));
+                }),
+                _item(context, ac, Icons.calculate_rounded, 'Scientific Calculator', () {
+                  Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => const ScientificCalculatorScreen()));
                 }),
 
                 _item(context, ac, Icons.home_rounded, 'Home', () { if (onHomeTap != null) onHomeTap!(); }),

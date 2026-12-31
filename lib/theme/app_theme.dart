@@ -21,6 +21,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
+export 'app_colors.dart';
 import '../config/branding.dart';
 
 /// Ladybird Design System colour tokens.

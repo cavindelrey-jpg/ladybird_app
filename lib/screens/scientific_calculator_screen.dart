@@ -13,6 +13,7 @@ import '../math/math_pretty.dart';
 import '../math/physics_units.dart';
 import '../math/statistics_engine.dart';
 import '../theme/app_theme.dart';
+import '../theme/app_colors.dart';
 import '../l10n/app_strings.dart';
 import 'calculator_graph_view.dart';
 

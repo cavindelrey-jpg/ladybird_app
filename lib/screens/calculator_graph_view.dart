@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../math/math_engine.dart';
 import '../theme/app_theme.dart';
+import '../theme/app_colors.dart';
 
 class CalculatorGraphView extends StatefulWidget {
   const CalculatorGraphView({super.key});
